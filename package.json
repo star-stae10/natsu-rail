@@ -1,0 +1,26 @@
+{
+  "name": "natsu-rail",
+  "version": "1.3.0",
+  "description": "夏境线 · 一次小小的夏日漫游",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "start": "node scripts/serve.mjs",
+    "check:browser": "node scripts/browser-report.mjs",
+    "check:frames": "node scripts/frames.mjs",
+    "pretest": "npm run build"
+  },
+  "dependencies": {
+    "three": "0.178.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.82",
+    "esbuild": "0.25.8",
+    "jsdom": "26.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

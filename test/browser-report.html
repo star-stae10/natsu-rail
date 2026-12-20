@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>夏境线 · 本地浏览器自测</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;padding:28px;background:#102b3b;color:#f8efdd;font:16px system-ui,sans-serif}h1{font:700 28px serif;margin:0 0 10px}p{margin:5px 0 17px;color:#bbd7df}main{display:flex;gap:26px;flex-wrap:wrap}
+article{min-width:0}section{position:relative;overflow:hidden;border-radius:12px;background:#205367}
+iframe{border:0;display:block;pointer-events:none;transform-origin:0 0}
+.desktop{width:692px}.desktop section{width:690px;height:405px}.desktop iframe{width:920px;height:540px;transform:scale(.75)}
+.mobile{width:372px}.mobile section{width:203px;height:439px}.mobile iframe{width:390px;height:844px;transform:scale(.52)}
+.mobile{position:relative}.mobile output{position:absolute;left:215px;top:46px;width:160px}
+h2{margin:8px 0 14px;font-size:17px}output{display:block;margin:10px 0;line-height:1.65;color:#b2f0cc;white-space:pre-wrap;overflow-wrap:anywhere}output.fail{color:#ffb79b}small{font-size:14px;color:#bed9dc}
+@media(max-width:700px){body{padding:12px}main{display:block}.desktop{width:100%}.desktop section{width:331px;height:194px}.desktop iframe{transform:scale(.36)}.mobile{width:100%}.mobile output{position:static;width:100%}}
+</style>
+</head>
+<body>
+<h1>夏境线 · 浏览器自测</h1>
+<p>在隔离的内存中测试键盘和模拟触控。不会改动个人车票。刷新本页可复测。</p>
+<main>
+<article class="desktop"><h2>桌面　920 × 540</h2><section><iframe title="键鼠测试"></iframe></section><output>等待载入</output></article>
+<article class="mobile"><h2>窄屏　390 × 844</h2><section><iframe title="触控测试"></iframe></section><output>等待载入</output></article>
+</main>
+<small>本页使用正式版 HTML 和浏览器原生渲染。程序生成输入事件，按固定时间步长推进动画。检查范围不含物理设备与实际扬声器。</small>
+<script>
+const gameHTML=/* PAYLOAD */
+// The test harness owns only its two local srcdoc frames. No requests or telemetry.
+function harness(){
+  const memory=new Map(),errors=[],frames=[],timers=new Map()
+  let now=performance.now(),seq=0
+  Object.defineProperty(performance,"now",{value:()=>now})
+  Object.defineProperty(window,'localStorage',{value:{
+    getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)
+  }})
+  const original=console.error
+  console.error=(...args)=>{errors.push(args.join(' '));original.apply(console,args)}
+  window.addEventListener('error',e=>errors.push(e.message))
+  window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)))
+  window.requestAnimationFrame=fn=>{frames.push(fn);return frames.length}
+  window.setTimeout=(fn,d)=>{timers.set(++seq,{fn,when:now+d});return seq}
+  window.clearTimeout=id=>timers.delete(id)
+  window.checkGame={errors,tick(n){
+    for(let j=0;j<n;j++){
+      now+=100
+      for(let [id,obj] of timers)if(obj.when<=now){timers.delete(id);obj.fn()}
+      for(let f of frames.splice(0))f(now)
+      if(errors.length)throw Error(errors.join(' / '))
+    }
+  }}
+}
+async function check(container,touch){
+  const iframe=container.querySelector('iframe'),out=container.querySelector('output'),steps=[]
+  const log=msg=>{steps.push(msg);out.textContent=steps.join('\n')}
+  const loaded=new Promise((resolve,reject)=>{
+    iframe.onload=resolve;iframe.onerror=reject
+  })
+  iframe.srcdoc=gameHTML.replace('<head>','<head><script>('+harness.toString()+')()<\/script>')
+  await loaded
+  const w=iframe.contentWindow,d=w.document,$=id=>d.getElementById(id),run=w.checkGame
+  const key=(code,up=false)=>w.dispatchEvent(new w.KeyboardEvent(up?'keyup':'keydown',{code,bubbles:true,cancelable:true}))
+  const ptr=(id,phase,x,y,i)=>$(id).dispatchEvent(new w.PointerEvent('pointer'+phase,{clientX:x,clientY:y,pointerId:i,button:0,buttons:phase==='up'?0:1,pointerType:touch?'touch':'mouse',bubbles:true}))
+  function assert(cond,msg){if(!cond)throw Error(msg)}
+  function visible(el){
+    const b=el.getBoundingClientRect()
+    return !el.hidden&&b.width>0&&b.height>0&&b.left>=-.51&&b.top>=-.51&&b.right<w.innerWidth+.51&&b.bottom<w.innerHeight+.51
+  }
+  const names=['海灯车站','星渡长阶','雨森小径','云上花园','麦香海港','月弦剧场','雪岭营地']
+  try{
+    assert(run,'初始化脚本未能启动')
+    run.tick(4)
+    assert($('boot').hidden&&visible($('view')),'启动失败 '+$('bootmsg').textContent)
+    assert(visible($('map'))&&visible($('settings'))&&visible($('place')),'标题栏超出屏幕')
+    assert($('place').getBoundingClientRect().right<$('sound').getBoundingClientRect().left,'标题栏重叠')
+    if(touch)assert(visible($('pad')),'虚拟摇杆不可见')
+    assert(visible($('guide')),'操作提示溢出')
+    log('✓ 进入 · 布局')
+    const x0=$('target').style.left
+    ptr('view','down',161,234,2);ptr('view','move',191,241,2);ptr('view','up',191,241,2)
+    run.tick(1)
+    assert($('target').style.left!==x0,'视角没有变化')
+    key('KeyR');run.tick(1)
+    log(touch?'✓ 滑动环顾':'✓ 鼠标环顾')
+    for(let i=0;i<names.length;i++){
+      const name=names[i]
+      assert($('place').textContent===name,'切换失败 '+name)
+      assert(visible($('target')),'初始标记不可见 '+name)
+      if(touch){
+        const b=$('pad').getBoundingClientRect()
+        ptr('pad','down',b.left+b.width/2,b.top+b.height/2,1)
+        ptr('pad','move',b.left+b.width/2,b.top+4,1)
+      }else{key('ShiftLeft');key('KeyW')}
+      for(let k=0;k<32&&$('action').hidden;k++)run.tick(1)
+      if(touch)ptr('pad','up',70,700,1)
+      else{key('KeyW',true);key('ShiftLeft',true)}
+      assert(visible($('action')),name+' 行走后未到达互动点')
+      if(touch)$('action').click()
+      else key('KeyE')
+      run.tick(1)
+      if(i>=3&&i<=5){
+        run.tick(16)
+        assert(visible($('quest'))&&!$('quest').disabled&&$('quest').textContent.startsWith('2 / 2'),name+' 未解锁第二步')
+        assert($('map').textContent.includes(i+' / '+names.length),name+' 提前盖章')
+        if(touch)$('quest').click()
+        else key('KeyQ')
+        for(let k=0;k<65&&$('action').hidden;k++)run.tick(1)
+        assert(visible($('action')),name+' 未到达第二步')
+        if(i===5){
+          assert(visible($('piano')),'琴键不在视口内')
+          if(touch)$('piano').children[0].click()
+          else key('Digit1')
+          assert($('piano').children[0].classList.contains('lit'),'琴键无反馈')
+        }
+        if(touch)$('action').click()
+        else key('KeyE')
+        run.tick(1)
+      }
+      assert($('map').textContent.includes((i+1)+' / '+names.length),name+' 互动失败')
+      if(i===1){
+        $('camera').click()
+        const photo=$('sheet').querySelector('a')
+        assert(photo&&photo.href.length>3400&&visible(photo),'明信片生成失败')
+        $('close').click()
+      }
+      if(touch)$('map').click()
+      else key('KeyM')
+      const row=d.querySelector('[data-go="'+(i+1)%names.length+'"]')
+      row?.scrollIntoView({block:'nearest'})
+      assert($('panel').open&&row&&visible(row),'车票布局异常')
+      assert(d.querySelectorAll('.mark.stamped').length===i+1,'邮戳错误')
+      row.click();run.tick(3)
+      log('✓ '+name+' · 互动')
+      await new Promise(r=>requestAnimationFrame(r))
+    }
+    run.tick(1)
+    assert($('place').textContent===names[0],'未返回出发站')
+    assert(run.errors.length===0,run.errors.join(','))
+    log('✓ 往返 · 拍照 · '+names.length+' 枚邮戳')
+    if(touch){$('map').click();d.querySelector('[data-go="4"]').click();run.tick(4)}
+    else{$('map').click();d.querySelector('[data-go="3"]').click();run.tick(4)}
+    await new Promise(r=>setTimeout(r,280))
+    assert(run.errors.length===0,run.errors.join(','))
+    log('通过 · 0 个脚本错误')
+  }catch(e){
+    out.className='fail';log('失败 '+e.message)
+    if(run?.errors.length)log(run.errors.slice(0,2).join(' / '))
+  }
+}
+Promise.all([check(document.querySelector('.desktop'),false),check(document.querySelector('.mobile'),true)])
+</script>
+</body></html>
